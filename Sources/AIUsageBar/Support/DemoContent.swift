@@ -26,8 +26,8 @@ enum DemoContent {
             QuotaWindow(id: "work-session", label: "Codex · 5 hours", usedPercent: 82, resetsAt: Date().addingTimeInterval(7200), durationMinutes: 300)])
         work.identity = AccountIdentity(email: "work@example.test", plan: "Business", workspace: "Example team"); work.identityVerified = true
         profileState.state.snapshot = work; value.codexProfiles = [profileState]
-        value.sessions = [ChatSession(id: "demo-chat-1", title: "ai_usage_bar", client: "Codex desktop", model: "Current model",
-                                     tokens: 164_000, capacity: 200_000, runState: .idle, source: .demo),
+        value.sessions = [ChatSession(id: "demo-chat-1", title: "ai_usage_bar", client: "Codex desktop", model: "gpt-6.3-astra",
+                                     tokens: 223_040, capacity: 272_000, runState: .idle, source: .demo),
                           ChatSession(id: "demo-chat-2", title: "Backend tests", client: "Codex CLI", tokens: 71_000,
                                       capacity: 200_000, runState: .running, source: .demo)]
         value.selectedChatID = value.sessions[0].id

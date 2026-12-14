@@ -1,5 +1,18 @@
 import Foundation
 
+/// Last-request context only; cumulative, cached and reasoning totals are not added again.
+struct ContextTokenReading {
+    let tokens: Int?
+    let capacity: Int?
+    let observedAt: Date
+    init(tokens: Any?, capacity: Any?, observedAt: Date = Date()) {
+        // Keep conversion inside the exactly representable integer range; reject JSON booleans.
+        self.tokens = QuotaDetails.integer(tokens, range: 0...9_007_199_254_740_991)
+        self.capacity = QuotaDetails.integer(capacity, range: 1...9_007_199_254_740_991)
+        self.observedAt = observedAt
+    }
+}
+
 public enum SessionMetadata {
     /// Consume bounded metadata chunks, not full transcript histories. No prompt text is retained.
     public static func parse(head: Data, tail: Data, modifiedAt: Date, fallbackTitle: String) -> ChatSession? {
@@ -20,16 +33,20 @@ public enum SessionMetadata {
                     if let source = payload["source"] as? String { client = "Codex · " + source }
                     if let cwd = payload["cwd"] as? String { title = URL(fileURLWithPath: cwd).lastPathComponent }
                 }
-                if type == "turn_context" { model = payload["model"] as? String ?? model }
+                if type == "turn_context", let next = QuotaDetails.text(payload["model"], maximum: 120), next != model {
+                    model = next; tokens = nil; capacity = nil
+                }
+                if type == "compacted" { tokens = nil; capacity = nil }
                 if type == "event_msg" {
                     switch payload["type"] as? String {
-                    case "task_started": state = .running
-                    case "task_complete", "turn_aborted": state = .idle
+                    case "task_started", "turn_started": state = .running
+                    case "task_complete", "turn_complete", "turn_aborted": state = .idle
+                    case "context_compacted": tokens = nil; capacity = nil
                     case "token_count":
                         if let info = payload["info"] as? [String: Any] {
                             let last = info["last_token_usage"] as? [String: Any]
-                            tokens = last?["total_tokens"] as? Int
-                            capacity = info["model_context_window"] as? Int
+                            let reading = ContextTokenReading(tokens: last?["total_tokens"], capacity: info["model_context_window"])
+                            tokens = reading.tokens; capacity = reading.capacity
                             if let stamp = json["timestamp"] as? String {
                                 let formatter = ISO8601DateFormatter()
                                 formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]

@@ -13,7 +13,7 @@ Touch Bar support is a **separate optional add-on**. The main app works on Macs 
 - Shows account/plan details, credit balances and **display-only banked resets** when reported. The app cannot consume or redeem banked resets.
 - Supports named local or SSH Codex account homes for personal/work monitoring.
 - Shows up to two remaining quotas directly in the menu bar, with selectable Rails, Orbit or Stacks marks, optional pace estimates, encrypted history and low/reset notifications.
-- Estimates per-chat Codex context and can request native compaction when connected to the existing server that owns an idle chat.
+- Shows each Codex chat’s reported model, token count/capacity and context estimate, and can request native compaction when connected to the existing server that owns an idle chat.
 - Samples CPU, RAM, memory pressure and the app's resident memory, with slower background and Low Power sampling.
 
 The core uses SwiftUI and direct usage requests. It has no embedded browser or website JavaScript. Optional native CLI reads run as bounded subprocesses. This describes the architecture; it is not a guarantee of zero CPU spikes or long-term memory stability.
@@ -56,7 +56,7 @@ All providers start disabled. New named sources, quota history and notifications
 | --- | --- | --- |
 | Codex OAuth | Fixed usage and banked-inventory HTTPS GET requests | Live reads verified; experimental endpoints |
 | Named Codex sources | Short-lived native app-server read for a selected local/SSH `CODEX_HOME` | Synthetic protocol coverage; native local/SSH login validation pending |
-| Antigravity | Existing `agy -p /usage --output-format json` report | Live verified with agy 1.3.5; requires 1.1.11+ |
+| Antigravity | Existing `agy usage --json` or legacy structured `/usage` report | Legacy live verified with 1.3.5; standalone command has synthetic coverage; requires 1.1.11+ |
 | Gemini CLI | Existing Google CLI OAuth sign-in and model quota buckets | Experimental; live validation pending; account/tier dependent |
 | Claude | Existing `.credentials.json` OAuth sign-in | Experimental; live validation pending; Keychain-only sign-in unsupported |
 
@@ -94,7 +94,7 @@ Native source authentication, actual notification delivery, physical Touch Bar b
 
 Bug reports, provider fixtures, documentation and platform testing are welcome. Use invented fixtures and never attach credentials, real chat data or unredacted usage captures to an issue or pull request.
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) for setup, validation and integration constraints, and [architecture](docs/architecture.md) for the collector/bridge design. The current core suite contains 77 authored boundary cases; hosted CI runs the full Xcode test path.
+Read [CONTRIBUTING.md](CONTRIBUTING.md) for setup, validation and integration constraints, and [architecture](docs/architecture.md) for the collector/bridge design. The current core suite contains 86 authored boundary cases; hosted CI runs the full Xcode test path.
 
 ## License and acknowledgments
 

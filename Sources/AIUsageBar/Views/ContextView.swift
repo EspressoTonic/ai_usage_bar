@@ -26,6 +26,11 @@ struct ContextView: View {
                             Spacer()
                             Text(chat.contextPercent.map { "\(Int($0))%" } ?? "—").font(.title2.monospacedDigit()).fontWeight(.semibold)
                         }
+                        if let model = QuotaDetails.text(chat.model, maximum: 120) {
+                            Text(model).font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                        Text("\(chat.tokens.map { $0.formatted() } ?? "—") / \(chat.capacity.map { $0.formatted() } ?? "—") tokens")
+                            .font(.subheadline.monospacedDigit()).textSelection(.enabled)
                         if let percent = chat.contextPercent { ProgressView(value: percent, total: 100).tint(percent >= store.preferences.contextThreshold ? .orange : .blue) }
                         Text(chat.recommendation(threshold: store.preferences.contextThreshold)).font(.subheadline)
                         Text("Last-turn context estimate · \(DisplayFormat.age(chat.observedAt).lowercased())")

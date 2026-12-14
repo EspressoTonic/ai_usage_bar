@@ -15,10 +15,10 @@ public struct AntigravityClient {
             let environment = try Self.environment(directory: scratch)
             let version = try await CommandProbe.run(executable: executable, arguments: ["--version"],
                                                     environment: environment, directory: scratch, timeout: 3, maximum: 16_384)
-            guard version.status == 0, Self.supportsUsageReport(version.stdout) else {
+            guard version.status == 0, let arguments = Self.usageArguments(version.stdout) else {
                 throw ProviderFailure(.unsupported, "Antigravity requires agy 1.1.11 or newer with structured /usage reports. Update agy and select its executable.")
             }
-            let output = try await CommandProbe.run(executable: executable, arguments: ["-p", "/usage", "--output-format", "json"],
+            let output = try await CommandProbe.run(executable: executable, arguments: arguments,
                                                    environment: environment, directory: scratch, timeout: 90)
             guard output.status == 0 else {
                 let text = String(decoding: output.stderr + output.stdout, as: UTF8.self).lowercased()
@@ -28,7 +28,7 @@ public struct AntigravityClient {
                 throw ProviderFailure(.transport, "Antigravity CLI could not retrieve usage. Check agy /usage in a terminal; private command output was not displayed.")
             }
             return ProviderSnapshot(id: .antigravity, accountKey: UUID().uuidString,
-                                    source: "agy /usage · active CLI login; account identity not supplied",
+                                    source: (arguments.first == "usage" ? "agy usage --json" : "agy /usage") + " · active CLI login; account identity not supplied",
                                     windows: try Self.windows(output.stdout))
         } catch is CancellationError { throw CancellationError() }
         catch let failure as ProviderFailure { throw failure }
@@ -67,20 +67,38 @@ public struct AntigravityClient {
         result["BROWSER"] = directory.appendingPathComponent("open").path
         return result
     }
-    static func supportsUsageReport(_ data: Data) -> Bool {
+    static func supportsUsageReport(_ data: Data) -> Bool { usageArguments(data) != nil }
+    static func usageArguments(_ data: Data) -> [String]? {
+        guard data.count <= 256 else { return nil }
         let text = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let match = text.range(of: #"^(?:agy\s+(?:version\s+)?)?\d+\.\d+\.\d+$"#, options: .regularExpression) else { return false }
+        guard let match = text.range(of: #"^(?:agy\s+(?:version\s+)?)?\d+\.\d+\.\d+$"#, options: .regularExpression) else { return nil }
         let numbers = text[match].split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) }
-        guard numbers.count == 3 else { return false }
-        return numbers.lexicographicallyPrecedes([1, 1, 11]) == false
+        guard numbers.count == 3, !numbers.lexicographicallyPrecedes([1, 1, 11]) else { return nil }
+        return numbers.lexicographicallyPrecedes([1, 5, 22])
+            ? ["-p", "/usage", "--output-format", "json"] : ["usage", "--json"]
     }
     static func windows(_ data: Data) throws -> [QuotaWindow] {
         guard data.count <= 1_048_576,
-              let report = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
-              report["status"] as? String == "SUCCESS",
-              let command = report["command"] as? [String: Any], command["name"] as? String == "usage",
-              let payload = command["data"] as? [String: Any], let groups = payload["groups"] as? [Any] else {
-            throw ProviderFailure(.malformed, "Antigravity did not return a successful structured /usage report.")
+              let report = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any], report["error"] == nil else {
+            throw ProviderFailure(.malformed, "Antigravity did not return a structured usage report.")
+        }
+        let payload: [String: Any]
+        if report["status"] != nil || report["command"] != nil {
+            guard report["status"] as? String == "SUCCESS",
+                  let command = report["command"] as? [String: Any], command["name"] as? String == "usage",
+                  let body = command["data"] as? [String: Any] else {
+                throw ProviderFailure(.malformed, "Antigravity did not return a successful usage report.")
+            }
+            payload = body
+        } else {
+            // Direct CLI summaries are structured data, never text from a model response.
+            if let code = report["code"], QuotaDetails.integer(code, range: 0...0) == nil {
+                throw ProviderFailure(.malformed, "Antigravity reported an unsuccessful usage summary.")
+            }
+            payload = report["response"] as? [String: Any] ?? report["summary"] as? [String: Any] ?? report
+        }
+        guard let groups = payload["groups"] as? [Any] else {
+            throw ProviderFailure(.malformed, "Antigravity did not report quota groups.")
         }
         func field(_ object: [String: Any], _ snake: String, _ camel: String) -> Any? { object[snake] ?? object[camel] }
         func identity(_ value: Any?) -> String? {
@@ -97,7 +115,7 @@ public struct AntigravityClient {
             let groupName = QuotaDetails.text(field(group, "display_name", "displayName") ?? group["name"], maximum: 80) ?? "Quota"
             for row in ((group["buckets"] as? [Any]) ?? []).prefix(32) {
                 guard let bucket = row as? [String: Any],
-                      let bucketID = identity(field(bucket, "bucket_id", "bucketId")
+                      let bucketID = identity(field(bucket, "bucket_id", "bucketId") ?? bucket["id"]
                         ?? field(bucket, "display_name", "displayName") ?? bucket["name"]) else { continue }
                 if let disabled = bucket["disabled"] {
                     guard let value = disabled as? NSNumber, CFGetTypeID(value) == CFBooleanGetTypeID(), !value.boolValue else { continue }

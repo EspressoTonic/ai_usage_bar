@@ -9,10 +9,15 @@ import time
 
 mode = Path(sys.argv[0]).name.removeprefix('agy-')
 if sys.argv[1:] == ['--version']:
-    print('1.0.0' if mode == 'old' else '1.3.5')
+    print('1.0.0' if mode == 'old' else '1.5.22' if mode.startswith('modern') else '1.3.5')
     raise SystemExit(0)
-if sys.argv[1:] != ['-p', '/usage', '--output-format', 'json']:
+expected = ['usage', '--json'] if mode.startswith('modern') else ['-p', '/usage', '--output-format', 'json']
+if sys.argv[1:] != expected:
+    (Path(sys.argv[0]).parent / 'unexpected-usage').write_text('unexpected command')
     raise SystemExit(19)
+if mode == 'modern-failure':
+    print('SYNTHETIC-PRIVATE-OUTPUT', file=sys.stderr)
+    raise SystemExit(1)
 if mode == 'old':
     (Path(sys.argv[0]).parent / 'unexpected-usage').write_text('must not start on an old version')
     raise SystemExit(20)
@@ -45,11 +50,12 @@ if mode == 'environment':
         raise SystemExit(22)
     if subprocess.call([str(browser)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) != 1:
         raise SystemExit(23)
-print(json.dumps({'status': 'SUCCESS', 'command': {'name': 'usage', 'data': {'groups': [
+report = {'status': 'SUCCESS', 'command': {'name': 'usage', 'data': {'groups': [
     {'display_name': 'Gemini Models', 'buckets': [
         {'bucket_id': 'gemini-week', 'display_name': 'Weekly', 'remaining_fraction': 0.7,
          'reset_time': '2026-10-19T12:00:00Z', 'window': 'WEEKLY'},
         {'bucket_id': 'gemini-session', 'display_name': '5 hours', 'remaining_fraction': 0.9, 'window': 'FIVE_HOUR'}]},
     {'display_name': 'Claude and GPT models', 'buckets': [
         {'bucket_id': 'other-week', 'display_name': 'Weekly', 'remaining': {'case': 'remainingFraction', 'value': 0.6}}]}
-]}}}))
+]}}}
+print(json.dumps(report['command']['data'] if mode == 'modern' else report))

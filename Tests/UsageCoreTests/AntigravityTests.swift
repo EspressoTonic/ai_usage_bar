@@ -33,6 +33,33 @@ struct AntigravityTests {
         #expect(!AntigravityClient.supportsUsageReport(Data("1.1.10".utf8)))
         #expect(!AntigravityClient.supportsUsageReport(Data("unknown 1.3.5".utf8)))
     }
+    @Test func choosesOnlyTheUsageCommandSupportedByTheReportedVersion() {
+        for version in ["1.1.11", "1.3.5", "1.5.21"] {
+            #expect(AntigravityClient.usageArguments(Data(version.utf8)) == ["-p", "/usage", "--output-format", "json"])
+        }
+        for version in ["1.5.22", "agy version 1.5.23", "2.0.0"] {
+            #expect(AntigravityClient.usageArguments(Data(version.utf8)) == ["usage", "--json"])
+        }
+        #expect(AntigravityClient.usageArguments(Data("unknown".utf8)) == nil)
+        #expect(AntigravityClient.usageArguments(Data("1.1.10".utf8)) == nil)
+    }
+    @Test func modernSummariesKeepMeasuredPercentagesAndRejectErrors() throws {
+        let groups: [Any] = [["displayName": "Gemini 4 Models", "buckets": [
+            ["id": "gemini-four-week", "displayName": "Weekly", "remainingFraction": 0.6],
+            ["id": "count-only", "displayName": "Remaining tokens", "remaining": ["case": "remainingCount", "value": 50000]]]]]
+        let direct = try JSONSerialization.data(withJSONObject: ["groups": groups])
+        let expected = try AntigravityClient.windows(direct)
+        #expect(expected.count == 1 && abs(expected[0].remainingPercent - 60) < 0.001)
+        for key in ["summary", "response"] {
+            let data = try JSONSerialization.data(withJSONObject: ["code": 0, key: ["groups": groups]])
+            #expect(try AntigravityClient.windows(data) == expected)
+        }
+        for report: [String: Any] in [["status": "ERROR", "groups": groups], ["code": 1, "groups": groups],
+                                     ["error": "invented", "groups": groups], ["response": "generated text"]] {
+            let data = try JSONSerialization.data(withJSONObject: report)
+            #expect(throws: (any Error).self) { _ = try AntigravityClient.windows(data) }
+        }
+    }
     @Test func cacheUpgradeAddsNewProviderWithoutRestoringUnverifiedAccount() {
         var original = ProviderState(id: .codex, enabled: true)
         original.snapshot = ProviderSnapshot(id: .codex, accountKey: "synthetic", source: "fixture", windows: [])
@@ -47,16 +74,16 @@ struct AntigravityTests {
         #expect(cache.providers[0].snapshot == nil)
         #expect(cache.restored(enabled: [.antigravity]).first { $0.id == .antigravity }?.snapshot == nil)
     }
-    @Test(arguments: ["success", "old", "signin", "bad-report", "environment"])
+    @Test(arguments: ["success", "old", "signin", "bad-report", "environment", "modern", "modern-failure"])
     func nativeReportUsesTheConfiguredExecutable(mode: String) async throws {
         try await fixture(mode: mode) { executable, work in
             do {
                 let reading = try await AntigravityClient().fetch(executableURL: executable)
-                #expect(mode == "success" || mode == "environment")
+                #expect(mode == "success" || mode == "environment" || mode == "modern")
                 #expect(reading.id == .antigravity && reading.windows.count == 3)
                 #expect(reading.source.contains("account identity not supplied"))
             } catch {
-                #expect(mode == "old" || mode == "signin" || mode == "bad-report")
+                #expect(mode == "old" || mode == "signin" || mode == "bad-report" || mode == "modern-failure")
                 #expect(error is ProviderFailure)
                 #expect(!error.localizedDescription.contains("SYNTHETIC-PRIVATE"))
             }

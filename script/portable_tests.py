@@ -6,11 +6,14 @@ Generated sources/binaries stay in .build. No mirrored test implementation is ke
 Full Xcode installations use swift test via script/test.sh.
 """
 from pathlib import Path
-import json, re, subprocess
+import json, os, re, subprocess
 
 root = Path(__file__).resolve().parent.parent
-subprocess.run(['swift', 'build'], cwd=root, check=True)
-binary_dir = Path(subprocess.check_output(['swift','build','--show-bin-path'], cwd=root, text=True).strip())
+build = ['python3', str(root/'script/swift_build.py')]
+sdk = subprocess.check_output([*build, '--print-sdk'], cwd=root, text=True).strip()
+os.environ['AI_USAGE_BAR_SDK'] = sdk
+subprocess.run(build, cwd=root, check=True)
+binary_dir = Path(subprocess.check_output([*build, '--show-bin-path'], cwd=root, text=True).strip())
 # Type-check the original macros before stripping them for runtime portability.
 # Linking the incomplete CLT Testing runtime is unnecessary for this check.
 developer = Path(subprocess.check_output(['xcode-select', '-p'], text=True).strip())
@@ -25,14 +28,14 @@ if frameworks is None or not plugins:
     raise SystemExit('Swift Testing framework/macro plugin unavailable. Install a complete Swift 6 toolchain or use full Xcode; original tests cannot be verified.')
 original_tests = sorted((root/'Tests/UsageCoreTests').glob('*.swift'))
 subprocess.run(['swiftc', '-typecheck', '-swift-version', '5', '-parse-as-library',
-                '-module-name', 'UsageCoreTests', '-I', str(binary_dir/'Modules'),
+                '-sdk', sdk, '-module-name', 'UsageCoreTests', '-I', str(binary_dir/'Modules'),
                 '-F', str(frameworks), '-load-plugin-library', str(plugins[0]),
                 *map(str, original_tests)], cwd=root, check=True)
 print('Original Swift Testing macros type-check successfully.', flush=True)
 
 generated = root/'.build/portable-tests'; generated.mkdir(exist_ok=True)
 sources=[]
-for name in ['CoreTests.swift','RPCTests.swift','SecurityTests.swift','ProviderSecurityTests.swift','AntigravityTests.swift','QuotaDetailsTests.swift','BankedResetTests.swift','ModelCompatibilityTests.swift','FixtureServer.swift']:
+for name in ['CoreTests.swift','RPCTests.swift','SecurityTests.swift','ProviderSecurityTests.swift','AntigravityTests.swift','QuotaDetailsTests.swift','BankedResetTests.swift','ModelCompatibilityTests.swift','TokenReportingTests.swift','FixtureServer.swift']:
     original = root/'Tests/UsageCoreTests'/name
     text=original.read_text().replace('import Testing\n','')
     text=re.sub(r'@Test(?:\(arguments: \[[^\]]*\]\))?\s*','',text)
@@ -69,7 +72,7 @@ func requireValue<T>(_ value: T?) throws -> T {
 @main struct Runner {
     static func main() async {
         setbuf(stdout, nil)
-        let core=CoreTests(); let rpc=RPCTests(); let security=SecurityTests(); let providers=ProviderSecurityTests(); let antigravity=AntigravityTests(); let details=QuotaDetailsTests(); let banked=BankedResetTests(); let models=ModelCompatibilityTests()
+        let core=CoreTests(); let rpc=RPCTests(); let security=SecurityTests(); let providers=ProviderSecurityTests(); let antigravity=AntigravityTests(); let details=QuotaDetailsTests(); let banked=BankedResetTests(); let models=ModelCompatibilityTests(); let tokens=TokenReportingTests()
         do {
             core.testCodexKeepsServerWindowDurationsAndMissingValuesUnknown()
             core.testPercentRejectsBooleansAndOutOfRange()
@@ -93,6 +96,8 @@ func requireValue<T>(_ value: T?) throws -> T {
             providers.retryHeadersCannotCreateInfiniteOrUnboundedDelays()
             try antigravity.reportsOnlyMeasuredEnabledLimits()
             try antigravity.weeklyOnlyAndCamelCaseRemainDistinct()
+            antigravity.choosesOnlyTheUsageCommandSupportedByTheReportedVersion()
+            try antigravity.modernSummariesKeepMeasuredPercentagesAndRejectErrors()
             antigravity.cacheUpgradeAddsNewProviderWithoutRestoringUnverifiedAccount()
             details.paceRequiresFreshKnownWindowAndSuppressesEarlyOrInvalidData()
             details.historyIsBoundedAndNeverCombinesAccountsOrResetCycles()
@@ -118,6 +123,9 @@ func requireValue<T>(_ value: T?) throws -> T {
             try models.antigravityPinsSurviveNewGroupsAndBucketReordering()
             try models.antigravityMalformedAndAmbiguousRowsCannotRetargetPins()
             models.futureProviderModelsRemainDataDrivenAndSpendingStaysSeparate()
+            try tokens.tokenMeasurementsRejectBooleansFractionsAndUnsafeIntegers()
+            try tokens.latestModelUsesLastTotalWithoutAddingCachedOrReasoningTokensAgain()
+            try tokens.modelChangesAndCompactionInvalidateOldContextUntilRemeasured()
             // Match native Swift Testing's concurrent fixture execution, even on CLT-only Macs.
             try await withThrowingTaskGroup(of: Void.self) { group in
                 for mode in ["after-ack", "before-ack", "busy"] {
@@ -126,13 +134,16 @@ func requireValue<T>(_ value: T?) throws -> T {
                         print("RPC boundary checked: \(mode)")
                     }
                 }
+                for mode in ["usage-valid", "usage-invalid"] {
+                    group.addTask { try await rpc.tokenUsageEventsKeepMeasurementAgeAndClearOnCompaction(mode: mode) }
+                }
                 for mode in ["small", "exact-limit", "declared-limit", "stream-limit", "redirect", "auth-error", "cancel"] {
                     group.addTask {
                         try await providers.streamedResponsesAreBoundedAndCancellable(mode: mode)
                         print("HTTP boundary checked: \(mode)")
                     }
                 }
-                for mode in ["success", "old", "signin", "bad-report", "environment"] {
+                for mode in ["success", "old", "signin", "bad-report", "environment", "modern", "modern-failure"] {
                     group.addTask { try await antigravity.nativeReportUsesTheConfiguredExecutable(mode: mode) }
                 }
                 for mode in ["overflow", "timeout", "cancel", "group"] {
@@ -148,13 +159,13 @@ func requireValue<T>(_ value: T?) throws -> T {
             }
         } catch { recordFailure("Unexpected test error: \(error)\n") }
         if failureCount > 0 { fputs("\(failureCount) failed assertions\n", stderr); exit(1) }
-        print("77 boundary cases passed (portable runner; same authored tests).")
+        print("86 boundary cases passed (portable runner; same authored tests).")
     }
 }
 ''')
 # Macro-free XCTest-independent harness uses the existing core object files.
 objects=[str(p) for p in (binary_dir/'UsageCore.build').glob('*.o')]
 executable=generated/'checks'
-subprocess.run(['swiftc','-swift-version','5','-parse-as-library','-I',str(binary_dir/'Modules'),
+subprocess.run(['swiftc','-swift-version','5','-parse-as-library','-sdk',sdk,'-I',str(binary_dir/'Modules'),
                 *sources,str(support),*objects,'-o',str(executable)], cwd=root, check=True)
 subprocess.run([str(executable)], cwd=root, check=True, timeout=60)

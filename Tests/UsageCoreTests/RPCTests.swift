@@ -22,6 +22,26 @@ struct RPCTests {
             await rpc.disconnect()
         }
     }
+    @Test(arguments: ["usage-valid", "usage-invalid"])
+    func tokenUsageEventsKeepMeasurementAgeAndClearOnCompaction(mode: String) async throws {
+        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/rpc_server.py")
+        try await FixtureServer.withServer(script: fixture, mode: mode) { server in
+            let rpc = CodexRPCClient()
+            try await rpc.connect(endpoint: "ws://127.0.0.1:\(server.port)")
+            let firstChats = try await rpc.chats()
+            let first = try #require(firstChats.first)
+            #expect(first.model == "gpt-6.3-astra")
+            #expect(first.tokens == (mode == "usage-valid" ? 40000 : nil))
+            #expect(first.capacity == (mode == "usage-valid" ? 272000 : nil))
+            let secondChats = try await rpc.chats()
+            #expect(secondChats.first?.observedAt == first.observedAt)
+            try await rpc.compact(chatID: "fixture-chat")
+            let compacted = try await rpc.chats()
+            #expect(compacted.first?.tokens == nil && compacted.first?.capacity == nil)
+            await rpc.disconnect()
+        }
+    }
     @Test func rejectsRemoteEndpointWithoutConnecting() async {
         let rpc = CodexRPCClient()
         for endpoint in ["ws://example.com:4500", "ws://example:password@127.0.0.1:4500",

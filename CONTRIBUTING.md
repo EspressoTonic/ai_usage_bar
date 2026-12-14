@@ -14,6 +14,8 @@ python3 script/check_secrets.py
 
 Full Xcode uses `swift test`. On Command Line Tools-only Macs, the test script first type-checks the original Swift Testing macros, then runs the same authored cases through a portable harness. Original macro compilation must pass; the fallback is not a replacement for hosted full-Xcode coverage. When adding a case, keep the portable runner's case list/count in sync.
 
+App packaging and the portable runner share `script/swift_build.py`, using SwiftPM’s native object layout. On CLT-only installations, a bounded SwiftUI probe selects a compatible installed SDK if the default SDK lacks its compiler plugin. Set `AI_USAGE_BAR_SDK` to an installed SDK directory to override selection; the system-selected toolchain is never changed.
+
 Use `script/build_and_run.sh` for GUI builds and launches. Demo mode is the default for UI verification. Normal mode uses existing explicitly enabled connections; do not read a contributor's real credentials or mutate a live chat to test a change without authorization.
 
 ## Integration boundaries

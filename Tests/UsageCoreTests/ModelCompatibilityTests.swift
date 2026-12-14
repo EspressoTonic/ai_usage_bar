@@ -57,7 +57,7 @@ struct ModelCompatibilityTests {
         #expect(result.windows.first?.usedPercent == 5)
     }
     @Test func currentModelContextsUseReportedCapacityRatherThanACatalog() throws {
-        for (model, capacity) in [("gpt-6.2-sol", 500000), ("gpt-6.2-astra", 272000), ("gpt-6.2-astra", 1000000), ("future-model", 750000)] {
+        for (model, capacity) in [("gpt-6.3-astra", 272000), ("gpt-6.3-astra", 1000000), ("gpt-6.2-sol", 500000), ("gpt-6.2-astra", 272000), ("gpt-6.2-astra", 1000000), ("future-model", 750000)] {
             let head = Data("{\"type\":\"session_meta\",\"payload\":{\"id\":\"invented-chat\",\"source\":\"cli\"}}\n".utf8)
             let records: [[String: Any]] = [
                 ["type": "turn_context", "payload": ["model": model]],

@@ -7,7 +7,7 @@ public actor CodexRPCClient {
     private var inUse = false
     private var nextID = 0
     private var completedCompactions: Set<String> = []
-    private var contexts: [String: (Int?, Int?)] = [:]
+    private var contexts: [String: ContextTokenReading] = [:]
     public init() {}
     public func connect(endpoint: String, bearer: String = "") async throws {
         guard !inUse else { throw BridgeError("Another app-server operation is in progress.") }
@@ -42,7 +42,8 @@ public actor CodexRPCClient {
             let state: SessionRunState = status == "idle" ? .idle : status == "active" ? .running : .unknown
             return ChatSession(id: id, title: thread["name"] as? String ?? "Connected chat \(id.prefix(8))",
                                client: "Codex server", model: thread["model"] as? String,
-                               tokens: contexts[id]?.0, capacity: contexts[id]?.1, runState: state,
+                               tokens: contexts[id]?.tokens, capacity: contexts[id]?.capacity,
+                               observedAt: contexts[id]?.observedAt ?? Date(), runState: state,
                                source: .connectedServer, nativeCompactionAvailable: state == .idle)
         }
     }
@@ -122,6 +123,6 @@ public actor CodexRPCClient {
               let params = message["params"] as? [String: Any], let id = params["threadId"] as? String,
               let usage = params["tokenUsage"] as? [String: Any] else { return }
         let last = usage["last"] as? [String: Any]
-        contexts[id] = (last?["totalTokens"] as? Int, usage["modelContextWindow"] as? Int)
+        contexts[id] = ContextTokenReading(tokens: last?["totalTokens"], capacity: usage["modelContextWindow"])
     }
 }

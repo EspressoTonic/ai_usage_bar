@@ -82,7 +82,8 @@ public struct ChatSession: Codable, Equatable, Identifiable, Sendable {
         self.runState = runState; self.source = source; self.nativeCompactionAvailable = nativeCompactionAvailable
     }
     public func recommendation(at now: Date = Date(), threshold: Double = 80) -> String {
-        guard now.timeIntervalSince(observedAt) < 300 else { return "Old reading · refresh before deciding" }
+        let age = now.timeIntervalSince(observedAt)
+        guard age >= 0, age < 300 else { return "Old reading · refresh before deciding" }
         guard let percent = contextPercent else { return "Context measurement unavailable" }
         if percent >= threshold {
             return runState == .running ? "Consider a checkpoint after this turn" : "Consider a checkpoint before continuing"

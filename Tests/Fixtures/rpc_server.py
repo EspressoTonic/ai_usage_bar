@@ -35,12 +35,22 @@ def send(obj):
     connection.sendall(header+data)
 def completed():
     send({'method':'item/completed','params':{'threadId':'fixture-chat','item':{'id':'compact-1','type':'contextCompaction'}}})
+list_count = 0
 try:
     while True:
         request=receive(); method=request.get('method'); identity=request.get('id')
         if identity is None: continue
         if method=='initialize': result={'userAgent':'fixture'}
-        elif method=='thread/list': result={'data':[{'id':'fixture-chat','name':'Fixture chat','status':{'type':'idle'}}]}
+        elif method=='thread/list':
+            list_count += 1
+            if mode in ['usage-valid', 'usage-invalid'] and list_count == 1:
+                send({'method':'thread/tokenUsage/updated','params':{'threadId':'fixture-chat','turnId':'invented-turn',
+                      'tokenUsage':{'total':{'totalTokens':9000000},
+                                    'last':{'totalTokens':True if mode=='usage-invalid' else 40000,
+                                            'inputTokens':30000,'cachedInputTokens':20000,'cacheWriteInputTokens':5000,
+                                            'outputTokens':10000,'reasoningOutputTokens':5000},
+                                    'modelContextWindow':False if mode=='usage-invalid' else 272000}}})
+            result={'data':[{'id':'fixture-chat','name':'Fixture chat','model':'gpt-6.3-astra','status':{'type':'idle'}}]}
         elif method=='thread/read': result={'thread':{'id':'fixture-chat','status':{'type':'active' if mode=='busy' else 'idle'}}}
         elif method=='thread/compact/start':
             if request['params']['threadId']!='fixture-chat': raise ValueError('wrong target')

@@ -18,7 +18,7 @@ struct SettingsView: View {
                             TextField(provider == .antigravity ? "Antigravity CLI executable" : "CLI sign-in file", text: Binding(get: { store.preferences.providers[provider.rawValue]?.credentialPath ?? "" }, set: { store.changeCredential(provider, path: $0) }))
                                 .font(.caption.monospaced())
                             if provider == .antigravity {
-                                Text("Uses your existing agy login and structured /usage report. Select ~/.local/bin/agy or its installed location. Automatic refresh is at least 5 minutes; CLI startup can take time.")
+                                Text("Uses your existing agy login and structured quota report. Select ~/.local/bin/agy or its installed location. Automatic refresh is at least 5 minutes; CLI startup can take time.")
                                     .font(.caption2).foregroundStyle(.secondary)
                             }
                             if provider == .gemini {

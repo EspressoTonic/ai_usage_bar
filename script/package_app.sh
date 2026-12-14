@@ -4,8 +4,10 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 CONFIG="${1:-debug}"
 case "$CONFIG" in debug|release) ;; *) echo "usage: $0 [debug|release]" >&2; exit 2;; esac
-swift build -c "$CONFIG"
-BIN_DIR="$(swift build -c "$CONFIG" --show-bin-path)"
+AI_USAGE_BAR_SDK="$(python3 script/swift_build.py --print-sdk)"
+export AI_USAGE_BAR_SDK
+python3 script/swift_build.py -c "$CONFIG"
+BIN_DIR="$(python3 script/swift_build.py -c "$CONFIG" --show-bin-path)"
 APP_BUNDLE="$ROOT_DIR/dist/AIUsageBar.app"
 mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Helpers" "$APP_BUNDLE/Contents/Resources"
 cp "$BIN_DIR/AIUsageBar" "$APP_BUNDLE/Contents/MacOS/AIUsageBar"
