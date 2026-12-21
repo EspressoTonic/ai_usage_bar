@@ -27,9 +27,12 @@ public struct AntigravityClient {
                 }
                 throw ProviderFailure(.transport, "Antigravity CLI could not retrieve usage. Check agy /usage in a terminal; private command output was not displayed.")
             }
-            return ProviderSnapshot(id: .antigravity, accountKey: UUID().uuidString,
+            let limits = try Self.limits(output.stdout)
+            var reading = ProviderSnapshot(id: .antigravity, accountKey: UUID().uuidString,
                                     source: (arguments.first == "usage" ? "agy usage --json" : "agy /usage") + " · active CLI login; account identity not supplied",
-                                    windows: try Self.windows(output.stdout))
+                                    windows: limits.windows)
+            reading.counts = limits.counts.isEmpty ? nil : limits.counts
+            return reading
         } catch is CancellationError { throw CancellationError() }
         catch let failure as ProviderFailure { throw failure }
         catch { throw ProviderFailure(.configuration, "Antigravity CLI probe could not be prepared. No credential files were copied.") }
@@ -78,6 +81,9 @@ public struct AntigravityClient {
             ? ["-p", "/usage", "--output-format", "json"] : ["usage", "--json"]
     }
     static func windows(_ data: Data) throws -> [QuotaWindow] {
+        try limits(data).windows
+    }
+    static func limits(_ data: Data) throws -> (windows: [QuotaWindow], counts: [QuotaCount]) {
         guard data.count <= 1_048_576,
               let report = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any], report["error"] == nil else {
             throw ProviderFailure(.malformed, "Antigravity did not return a structured usage report.")
@@ -108,6 +114,7 @@ public struct AntigravityClient {
             return clean
         }
         var result: [QuotaWindow] = []
+        var amounts: [QuotaCount] = []
         for row in groups.prefix(32) {
             guard let group = row as? [String: Any],
                   let groupID = identity(field(group, "group_id", "groupId")
@@ -122,9 +129,11 @@ public struct AntigravityClient {
                 }
                 let remaining = bucket["remaining"] as? [String: Any] ?? [:]
                 let oneof = ["remainingFraction", "remaining_fraction"].contains(remaining["case"] as? String ?? "") ? remaining["value"] : nil
-                guard let number = (field(bucket, "remaining_fraction", "remainingFraction") ?? field(remaining, "remaining_fraction", "remainingFraction") ?? oneof) as? NSNumber,
-                      CFGetTypeID(number) != CFBooleanGetTypeID(), number.doubleValue.isFinite,
-                      (0...1).contains(number.doubleValue) else { continue }
+                let countCase = ["remainingCount", "remaining_count"].contains(remaining["case"] as? String ?? "")
+                let rawCount = field(bucket, "remaining_count", "remainingCount")
+                    ?? field(remaining, "remaining_count", "remainingCount") ?? (countCase ? remaining["value"] : nil)
+                let rawFraction = field(bucket, "remaining_fraction", "remainingFraction")
+                    ?? field(remaining, "remaining_fraction", "remainingFraction") ?? oneof
                 let name = QuotaDetails.text(field(bucket, "display_name", "displayName") ?? bucket["name"], maximum: 80) ?? "Limit"
                 let cadence = ((bucket["window"] as? String ?? "") + " " + name).lowercased()
                 let duration = cadence.contains("week") ? 10080 : (cadence.contains("hour") && (cadence.contains("five") || cadence.contains("5"))) ? 300 : nil
@@ -133,15 +142,29 @@ public struct AntigravityClient {
                 let reset = rawReset.flatMap { formatter.date(from: $0) ?? ISO8601DateFormatter().date(from: $0) }
                 let identityData = try JSONEncoder().encode([groupID, bucketID])
                 let digest = SHA256.hash(data: identityData).prefix(12).map { String(format: "%02x", $0) }.joined()
-                result.append(QuotaWindow(id: "antigravity-" + digest, label: groupName + " · " + name,
-                    usedPercent: (1 - number.doubleValue) * 100, resetsAt: reset, durationMinutes: duration))
+                let id = "antigravity-" + digest
+                let label = groupName + " · " + name
+                if let fraction = QuotaDetails.number(rawFraction), (0...1).contains(fraction) {
+                    result.append(QuotaWindow(id: id, label: label, usedPercent: (1 - fraction) * 100,
+                                              resetsAt: reset, durationMinutes: duration))
+                } else if rawFraction == nil, let count = remainingCount(rawCount) {
+                    amounts.append(QuotaCount(id: id, label: label, remaining: count, resetsAt: reset))
+                }
             }
         }
         // Stable reported IDs (or exact names) survive insertion/reordering. An
         // ambiguous duplicate must not make a pin silently follow another pool.
-        let counts = Dictionary(grouping: result, by: \.id).mapValues(\.count)
+        let counts = Dictionary(grouping: result.map(\.id) + amounts.map(\.id), by: { $0 }).mapValues(\.count)
         result.removeAll { counts[$0.id] != 1 }
-        guard !result.isEmpty else { throw ProviderFailure(.unsupported, "Antigravity returned no measured, enabled quota limits. No allowance was assumed to be full or empty.") }
-        return result
+        amounts.removeAll { counts[$0.id] != 1 }
+        guard !result.isEmpty || !amounts.isEmpty else { throw ProviderFailure(.unsupported, "Antigravity returned no measured, enabled quota limits. No allowance was assumed to be full or empty.") }
+        return (result, amounts)
+    }
+
+    private static func remainingCount(_ value: Any?) -> Int? {
+        // Protobuf JSON can encode integer counts as decimal strings.
+        if let digits = value as? String, digits.utf8.count <= 19,
+           digits.utf8.allSatisfy({ (48...57).contains($0) }) { return Int(digits) }
+        return QuotaDetails.integer(value, range: 0...9_007_199_254_740_991)
     }
 }

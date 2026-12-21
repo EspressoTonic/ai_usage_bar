@@ -97,6 +97,7 @@ func requireValue<T>(_ value: T?) throws -> T {
             try antigravity.reportsOnlyMeasuredEnabledLimits()
             try antigravity.weeklyOnlyAndCamelCaseRemainDistinct()
             antigravity.choosesOnlyTheUsageCommandSupportedByTheReportedVersion()
+            try antigravity.countLimitsStaySeparateFromPercentages()
             try antigravity.modernSummariesKeepMeasuredPercentagesAndRejectErrors()
             antigravity.cacheUpgradeAddsNewProviderWithoutRestoringUnverifiedAccount()
             details.paceRequiresFreshKnownWindowAndSuppressesEarlyOrInvalidData()
@@ -159,7 +160,7 @@ func requireValue<T>(_ value: T?) throws -> T {
             }
         } catch { recordFailure("Unexpected test error: \(error)\n") }
         if failureCount > 0 { fputs("\(failureCount) failed assertions\n", stderr); exit(1) }
-        print("86 boundary cases passed (portable runner; same authored tests).")
+        print("87 boundary cases passed (portable runner; same authored tests).")
     }
 }
 ''')

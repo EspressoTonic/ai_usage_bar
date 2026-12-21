@@ -131,3 +131,9 @@ Antigravity uses `agy usage --json` on 1.5.22+, retaining the legacy structured 
 All **86 authored boundary cases** pass locally with original Swift Testing macro type-checking. The updated CLT 6.4.2/macOS 27.2 SDK lacks the SwiftUI State macro plugin; the shared build helper successfully chooses the installed compatible 26.5 SDK and keeps the portable object layout consistent. No global developer-tool selection is changed. Modern Antigravity and latest token cases are synthetic; real new-model account allowances, notifications and physical Touch Bar behavior remain separate validation gates.
 
 Optimized local app build/launch, license/bundle separation, secret guards and separate Touch Bar packaging pass. Existing Codex/Antigravity enablement was restored. Native demo UI inspection was attempted, but app selection timed out; screenshot review of the added token rows remains pending. No real chat was compacted and no banked reset was consumed.
+
+## Google quota compatibility — 2026-12-21
+
+Settings directs personal Gemini users to Antigravity following [Google's consumer sign-in sunset](https://developers.google.com/gemini-code-assist/docs/deprecations/code-assist-individuals). The experimental Gemini CLI adapter remains available for existing Code Assist Standard and Enterprise users. No account is migrated or enabled automatically.
+
+[Antigravity usage](https://antigravity.google/docs/cli/commands/usage/) can report counts as well as percentages. The provider card now preserves measured remaining counts and resets separately from percentage windows. Shared model groups retain the provider's labels. All 87 local boundary cases passed. Count-only coverage uses synthetic data. The local agy 1.6.1 installation reported weekly and five-hour percentage windows for both Gemini and Claude/GPT.

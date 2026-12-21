@@ -12,17 +12,17 @@ struct SettingsView: View {
             Form {
                 QuotaPreferencesSections(store: store)
                 Section("Provider usage") {
-                    ForEach(ProviderID.allCases) { provider in
+                    ForEach([ProviderID.codex, .antigravity, .claude, .gemini]) { provider in
                         VStack(alignment: .leading, spacing: 6) {
                             Toggle(provider.title, isOn: Binding(get: { store.preferences.providers[provider.rawValue]?.enabled ?? false }, set: { store.configure(provider, enabled: $0) }))
                             TextField(provider == .antigravity ? "Antigravity CLI executable" : "CLI sign-in file", text: Binding(get: { store.preferences.providers[provider.rawValue]?.credentialPath ?? "" }, set: { store.changeCredential(provider, path: $0) }))
                                 .font(.caption.monospaced())
                             if provider == .antigravity {
-                                Text("Uses your existing agy login and structured quota report. Select ~/.local/bin/agy or its installed location. Automatic refresh is at least 5 minutes; CLI startup can take time.")
+                                Text("For personal Gemini quota, use your existing agy login. Models in each group share limits. Select ~/.local/bin/agy or its installed location. Automatic refresh is at least 5 minutes; CLI startup can take time.")
                                     .font(.caption2).foregroundStyle(.secondary)
                             }
                             if provider == .gemini {
-                                Text("Gemini CLI sign-in only. For Antigravity, enable its separate provider above or below.")
+                                Text("Experimental for existing Code Assist Standard or Enterprise accounts. Google ended consumer Gemini CLI sign-in. For personal quota, use Antigravity.")
                                     .font(.caption2).foregroundStyle(.secondary)
                                 TextField("Google project (optional)", text: Binding(get: { store.preferences.providers[provider.rawValue]?.project ?? "" }, set: {
                                     store.preferences.providers[provider.rawValue]?.project = $0; store.savePreferences()

@@ -30,12 +30,20 @@ public struct QuotaWindow: Codable, Equatable, Identifiable, Sendable {
     }
 }
 
+public struct QuotaCount: Codable, Equatable, Identifiable, Sendable {
+    public let id: String
+    public let label: String
+    public let remaining: Int
+    public let resetsAt: Date?
+}
+
 public struct ProviderSnapshot: Codable, Equatable, Sendable, Identifiable {
     public var id: ProviderID
     public var accountKey: String
     public var source: String
     public var capturedAt: Date
     public var windows: [QuotaWindow]
+    public var counts: [QuotaCount]?
     public var identity: AccountIdentity?
     public var credits: [QuotaCredits]?
     public var identityVerified: Bool?

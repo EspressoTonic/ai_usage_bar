@@ -38,6 +38,13 @@ struct ProviderCard: View {
                         }
                     }
                 }
+                ForEach(reading.counts ?? []) { limit in
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(limit.label).font(.caption)
+                        Text("\(limit.remaining.formatted()) remaining").monospacedDigit()
+                        Text(DisplayFormat.reset(limit.resetsAt)).font(.caption2).foregroundStyle(.secondary)
+                    }.opacity(state.error == nil ? 1 : 0.6)
+                }
                 if let credits = reading.credits {
                     ForEach(credits) { credit in
                         VStack(alignment: .leading, spacing: 2) {
@@ -64,7 +71,7 @@ struct ProviderCard: View {
             } else if state.enabled {
                 Text(state.refreshing ? "Fetching usage…" : "Waiting for a successful reading").font(.caption).foregroundStyle(.secondary)
             } else {
-                Text(state.id == .antigravity ? "Use your existing Antigravity agy sign-in." : "Use your existing CLI sign-in.").font(.caption).foregroundStyle(.secondary)
+                Text(state.id == .gemini ? "For personal Gemini quota, connect Antigravity." : state.id == .antigravity ? "Use your existing Antigravity agy sign-in." : "Use your existing CLI sign-in.").font(.caption).foregroundStyle(.secondary)
             }
             if let error = state.error {
                 Label(error, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)

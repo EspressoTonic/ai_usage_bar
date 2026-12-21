@@ -57,7 +57,7 @@ All providers start disabled. New named sources, quota history and notifications
 | Codex OAuth | Fixed usage and banked-inventory HTTPS GET requests | Live reads verified; experimental endpoints |
 | Named Codex sources | Short-lived native app-server read for a selected local/SSH `CODEX_HOME` | Synthetic protocol coverage; native local/SSH login validation pending |
 | Antigravity | Existing `agy usage --json` or legacy structured `/usage` report | Legacy live verified with 1.3.5; standalone command has synthetic coverage; requires 1.1.11+ |
-| Gemini CLI | Existing Google CLI OAuth sign-in and model quota buckets | Experimental; live validation pending; account/tier dependent |
+| Gemini CLI | Existing Google CLI OAuth sign-in and model quota buckets | Experimental for existing Code Assist Standard or Enterprise users. For personal Gemini quota use Antigravity |
 | Claude | Existing `.credentials.json` OAuth sign-in | Experimental; live validation pending; Keychain-only sign-in unsupported |
 
 Model names and quota pools come from provider responses; Codex context uses the capacity reported by the chat. See the [model-update and pin upgrade note](docs/usage.md#model-updates-and-old-pins).
@@ -94,7 +94,7 @@ Native source authentication, actual notification delivery, physical Touch Bar b
 
 Bug reports, provider fixtures, documentation and platform testing are welcome. Use invented fixtures and never attach credentials, real chat data or unredacted usage captures to an issue or pull request.
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) for setup, validation and integration constraints, and [architecture](docs/architecture.md) for the collector/bridge design. The current core suite contains 86 authored boundary cases; hosted CI runs the full Xcode test path.
+Read [CONTRIBUTING.md](CONTRIBUTING.md) for setup, validation and integration constraints, and [architecture](docs/architecture.md) for the collector/bridge design. The current core suite contains 87 authored boundary cases; hosted CI runs the full Xcode test path.
 
 ## License and acknowledgments
 

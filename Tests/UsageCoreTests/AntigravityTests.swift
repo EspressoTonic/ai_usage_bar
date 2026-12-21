@@ -60,6 +60,26 @@ struct AntigravityTests {
             #expect(throws: (any Error).self) { _ = try AntigravityClient.windows(data) }
         }
     }
+    @Test func countLimitsStaySeparateFromPercentages() throws {
+        let only = try AntigravityClient.limits(report([
+            ["name": "Requests", "remaining_count": "50000", "resetTime": "2026-12-25T00:00:00Z"],
+            ["name": "Empty", "remainingCount": 0],
+            ["name": "Hidden", "remainingCount": 9, "disabled": true],
+            ["name": "Negative", "remainingCount": -1],
+            ["name": "Partial", "remainingCount": 1.5],
+            ["name": "Boolean", "remainingCount": true],
+            ["name": "Overflow", "remainingCount": "99999999999999999999"]]))
+        #expect(only.windows.isEmpty)
+        #expect(only.counts.map { $0.remaining } == [50000, 0])
+        #expect(only.counts.first?.resetsAt != nil)
+        let mixed = try AntigravityClient.limits(report([
+            ["name": "Weekly", "remainingFraction": 0.4],
+            ["name": "Requests", "remaining": ["case": "remainingCount", "value": 42]],
+            ["name": "Duplicate", "remainingCount": 10],
+            ["name": "Duplicate", "remainingFraction": 0.9]]))
+        #expect(mixed.windows.count == 1)
+        #expect(mixed.counts.map { $0.remaining } == [42])
+    }
     @Test func cacheUpgradeAddsNewProviderWithoutRestoringUnverifiedAccount() {
         var original = ProviderState(id: .codex, enabled: true)
         original.snapshot = ProviderSnapshot(id: .codex, accountKey: "synthetic", source: "fixture", windows: [])
